@@ -215,6 +215,8 @@ input[type=range]{width:100%;accent-color:var(--or)}
     <div class="f"><label>Repositorio del launcher (para actualizarlo)</label><input class="in" id="launcherRepo" spellcheck="false" placeholder="usuario/repositorio">
       <div class="h">Publica una release con el .exe adjunto y la etiqueta con la versión (ej. v1.1.0). Al abrir el launcher te preguntará si quieres actualizarlo. Versión instalada: <b id="lVer"></b></div></div>
 
+    <div class="f"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="autoUpdate" style="accent-color:var(--or);width:16px;height:16px"> Actualizar el launcher solo cuando haya una versión nueva</label></div>
+
     <div class="sec">Cuenta Microsoft</div>
     <div class="f"><label>Client ID de Azure</label><input class="in" id="msClientId" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000">
       <div class="h">Solo hace falta para iniciar sesión con Microsoft (el modo offline no lo necesita).<br>
@@ -385,7 +387,7 @@ function loadSettings(){
   const c = S.config;
   $('ram').value = c.ramMB; $('ram').oninput();
   $('source').value = c.source || 'auto'; $('forgeVersion').value = c.forgeVersion || ''; $('msClientId').value = c.msClientId || '';
-  $('launcherRepo').value = c.launcherRepo || '';
+  $('launcherRepo').value = c.launcherRepo || ''; $('autoUpdate').checked = c.autoUpdate !== false;
   $('repo').value = c.repo; $('branch').value = c.branch; $('modsPath').value = c.modsPath;
   $('shadersPath').value = c.shadersPath; $('resPath').value = c.resPath;
   $('token').value = c.token; $('javaPath').value = c.javaPath;
@@ -396,7 +398,7 @@ $('save').onclick = async () => {
     ramMB: +$('ram').value, repo: $('repo').value.trim(), branch: $('branch').value.trim(),
     modsPath: $('modsPath').value.trim(), shadersPath: $('shadersPath').value.trim(), resPath: $('resPath').value.trim(),
     source: $('source').value, forgeVersion: $('forgeVersion').value.trim(), msClientId: $('msClientId').value.trim(),
-    launcherRepo: $('launcherRepo').value.trim(), token: $('token').value.trim(), javaPath: $('javaPath').value.trim()
+    launcherRepo: $('launcherRepo').value.trim(), autoUpdate: $('autoUpdate').checked, token: $('token').value.trim(), javaPath: $('javaPath').value.trim()
   }));
   const s = $('saved'); s.classList.add('on'); setTimeout(() => s.classList.remove('on'), 1600);
   post('/api/recheck');

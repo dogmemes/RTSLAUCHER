@@ -17,7 +17,7 @@ import (
 // Versión de este launcher. Se puede fijar al compilar:
 //
 //	go build -ldflags "-X main.appVersion=1.2.0"
-var appVersion = "1.1.0"
+var appVersion = "1.1.1"
 
 const installName = "RTS Launcher.exe"
 

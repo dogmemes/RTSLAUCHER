@@ -53,6 +53,7 @@ type App struct {
 	crash         *CrashInfo
 	selfAsset     *ghAsset
 	selfBusy      bool
+	selfTried     string
 }
 
 func newApp(root string) *App {
@@ -236,7 +237,15 @@ func (a *App) refreshInfo() {
 	a.mu.Lock()
 	a.info = in
 	a.selfAsset = asset
+	auto := cfg.AutoUpdate && asset != nil && a.phase != "working" && !a.gameRunning && a.selfTried != lv
+	if auto {
+		a.selfTried = lv // un solo intento automático por versión (si falla, queda el botón)
+	}
 	a.mu.Unlock()
+	if auto {
+		a.logf("Hay una versión nueva del launcher (%s): actualizando solo…", lv)
+		a.startSelfUpdate()
+	}
 }
 
 func (a *App) startPlay() error { return a.startRun(true) }

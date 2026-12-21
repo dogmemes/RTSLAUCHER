@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"time"
 )
 
 //go:embed ui/index.html
@@ -145,6 +146,12 @@ func main() {
 
 	go http.Serve(ln, guard(addr, mux))
 	go app.refreshInfo()
+	go func() {
+		for { // revisa novedades del launcher con la ventana abierta
+			time.Sleep(15 * time.Minute)
+			app.refreshInfo()
+		}
+	}()
 	if os.Getenv("RTS_NOWINDOW") != "" {
 		os.WriteFile(filepath.Join(root, "addr.txt"), []byte(addr), 0o644)
 	} else {

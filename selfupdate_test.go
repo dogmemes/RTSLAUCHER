@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLauncherUpdateCheckAndSwap(t *testing.T) {
@@ -103,5 +104,40 @@ func TestServerSeedAndRepoFileUpdate(t *testing.T) {
 	}
 	if v, _, _ := checkLauncherUpdate(cfg, "1.3.0"); v != "" {
 		t.Fatal("misma versión")
+	}
+}
+
+func TestAutoUpdateStartsOnce(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/dogmemes/RTSLAUCHER/releases/latest", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
+	mux.HandleFunc("/repos/dogmemes/RTSLAUCHER/contents/latest/version.txt", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "9.0.0") })
+	mux.HandleFunc("/repos/dogmemes/RTSLAUCHER/contents/latest/RTS%20Launcher.exe", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "x", 500) })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	old := ghAPI
+	ghAPI = srv.URL
+	defer func() { ghAPI = old }()
+	t.Setenv("RTS_NOWINDOW", "1")
+	a := newApp(t.TempDir())
+	a.refreshInfo()
+	time.Sleep(300 * time.Millisecond)
+	a.mu.Lock()
+	tried := a.selfTried
+	a.mu.Unlock()
+	if tried != "9.0.0" {
+		t.Fatalf("debió intentar actualizar solo: %q", tried)
+	}
+	c := a.getConfig()
+	c.AutoUpdate = false
+	a.setConfig(c)
+	a.mu.Lock()
+	a.selfTried, a.phase = "", "idle"
+	a.mu.Unlock()
+	a.refreshInfo()
+	a.mu.Lock()
+	tried = a.selfTried
+	a.mu.Unlock()
+	if tried != "" {
+		t.Fatal("con autoUpdate apagado no debe actualizar")
 	}
 }

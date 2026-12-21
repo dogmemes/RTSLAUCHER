@@ -21,12 +21,13 @@ type Config struct {
 	MSClientID   string `json:"msClientId"`
 	Source       string `json:"source"`       // auto | release | folders
 	ForgeVersion string `json:"forgeVersion"` // vacío = la más nueva
+	AutoUpdate   bool   `json:"autoUpdate"`   // actualizar el launcher solo cuando hay versión nueva
 	ServerSeeded bool   `json:"serverSeeded"` // ya se añadió el servidor RTS a la lista
 	LauncherRepo string `json:"launcherRepo"` // repo de GitHub con las releases del launcher
 }
 
 func defaultConfig() Config {
-	return Config{AuthMode: "offline", Source: "auto", Username: "Jugador", RamMB: 8192, Repo: "dogmemes/RTS", LauncherRepo: "dogmemes/RTSLAUCHER", ModsPath: "mods", ShadersPath: "shaderpacks", ResPath: "resourcepacks"}
+	return Config{AuthMode: "offline", Source: "auto", AutoUpdate: true, Username: "Jugador", RamMB: 8192, Repo: "dogmemes/RTS", LauncherRepo: "dogmemes/RTSLAUCHER", ModsPath: "mods", ShadersPath: "shaderpacks", ResPath: "resourcepacks"}
 }
 
 func loadConfig(root string) Config {

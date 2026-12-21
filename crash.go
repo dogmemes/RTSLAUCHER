@@ -25,6 +25,8 @@ var (
 	reFrame     = regexp.MustCompile(`(?:TRANSFORMER|LAYER PLUGIN|SERVICE|PLUGIN)/([a-z][a-z0-9_]+)@`)
 	reSuspected = regexp.MustCompile(`\(([a-z][a-z0-9_]+)\), Version`)
 	reMissing   = regexp.MustCompile(`Mod ID: '([a-z][a-z0-9_]+)', Requested by: '([a-z][a-z0-9_]+)'`)
+	reApplyFail = regexp.MustCompile(`([a-z0-9_\-]+)\.mixins?(?:\.[a-z0-9_\-]+)?\.json`)
+	reMergedBy  = regexp.MustCompile(`merged by (?:[a-z0-9_]+\.)+([a-z0-9_]+)\.mixin\.`)
 	norm        = regexp.MustCompile(`[^a-z0-9]`)
 )
 
@@ -52,6 +54,14 @@ func (a *App) analyzeCrash(lines []string) []Suspect {
 		t := strings.TrimSpace(l)
 		if m := reMixinCfg.FindStringSubmatch(t); m != nil && strings.Contains(t, "injection") {
 			add(m[1], 8, "falló un mixin suyo")
+		}
+		if strings.Contains(t, "Mixin apply failed") || strings.Contains(t, "FAILED during APPLY") {
+			if m := reApplyFail.FindStringSubmatch(t); m != nil {
+				add(m[1], 9, "su mixin chocó con otro mod")
+			}
+			if m := reMergedBy.FindStringSubmatch(t); m != nil {
+				add(m[1], 8, "choca con el mixin de otro mod")
+			}
 		}
 		if strings.Contains(t, "Failed to create mod instance") {
 			if m := reModID.FindStringSubmatch(t); m != nil {

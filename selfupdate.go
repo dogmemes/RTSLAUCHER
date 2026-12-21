@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +17,7 @@ import (
 // Versión de este launcher. Se puede fijar al compilar:
 //
 //	go build -ldflags "-X main.appVersion=1.2.0"
-var appVersion = "1.0.0"
+var appVersion = "1.1.0"
 
 const installName = "RTS Launcher.exe"
 
@@ -51,6 +53,21 @@ func cleanVer(v string) string {
 // checkLauncherUpdate mira la última release del repositorio del launcher.
 // Devuelve la versión nueva y el .exe a descargar (vacío si no hay nada nuevo).
 func checkLauncherUpdate(cfg Config, current string) (string, *ghAsset, error) {
+	v1, a1, e1 := checkLauncherRelease(cfg, current)
+	v2, a2, e2 := checkLauncherFile(cfg, current)
+	switch {
+	case v1 != "" && (v2 == "" || cmpVer(v1, v2) >= 0):
+		return v1, a1, nil
+	case v2 != "":
+		return v2, a2, nil
+	}
+	if e1 != nil {
+		return "", nil, e1
+	}
+	return "", nil, e2
+}
+
+func checkLauncherRelease(cfg Config, current string) (string, *ghAsset, error) {
 	repo := strings.TrimSpace(cfg.LauncherRepo)
 	if repo == "" {
 		return "", nil, nil
@@ -136,7 +153,12 @@ func (a *App) startSelfUpdate() error {
 			}
 			tmp := exe + ".new"
 			u, hdr := asset.BrowserDownloadURL, map[string]string(nil)
-			if strings.TrimSpace(cfg.Token) != "" && asset.URL != "" {
+			if strings.Contains(asset.URL, "/contents/") {
+				u, hdr = asset.URL, map[string]string{"Accept": "application/vnd.github.raw+json"}
+				if t := strings.TrimSpace(cfg.Token); t != "" {
+					hdr["Authorization"] = "Bearer " + t
+				}
+			} else if strings.TrimSpace(cfg.Token) != "" && asset.URL != "" {
 				u, hdr = asset.URL, map[string]string{"Accept": "application/octet-stream", "Authorization": "Bearer " + strings.TrimSpace(cfg.Token)}
 			}
 			a.logf("Descargando launcher %s…", ver)
@@ -231,4 +253,40 @@ func (a *App) installSelf() error {
 		go func() { time.Sleep(600 * time.Millisecond); relaunch(dst) }()
 	}
 	return nil
+}
+
+// checkLauncherFile mira latest/version.txt y latest/RTS Launcher.exe en el repositorio
+// (sirve cuando no hay releases: basta con subir esos dos archivos).
+func checkLauncherFile(cfg Config, current string) (string, *ghAsset, error) {
+	repo := strings.TrimSpace(cfg.LauncherRepo)
+	if repo == "" {
+		return "", nil, nil
+	}
+	c := cfg
+	c.Repo, c.Branch = repo, ""
+	owner, name, _, err := parseRepo(c)
+	if err != nil {
+		return "", nil, err
+	}
+	base := fmt.Sprintf("%s/repos/%s/%s/contents/latest/", ghAPI, owner, name)
+	req, _ := http.NewRequest("GET", base+"version.txt", nil)
+	ghHeaders(cfg, req)
+	req.Header.Set("Accept", "application/vnd.github.raw+json")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "", nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 404 {
+		return "", nil, nil
+	}
+	if resp.StatusCode != 200 {
+		return "", nil, fmt.Errorf("GitHub respondió HTTP %d", resp.StatusCode)
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+	ver := cleanVer(strings.TrimSpace(string(b)))
+	if ver == "" || cmpVer(ver, cleanVer(current)) <= 0 {
+		return "", nil, nil
+	}
+	return ver, &ghAsset{Name: installName, URL: base + url.PathEscape(installName)}, nil
 }

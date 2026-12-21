@@ -69,6 +69,7 @@ func newApp(root string) *App {
 	a.cfg = loadConfig(root)
 	a.account = a.loadAccount()
 	a.info.ModsStatus = "none"
+	a.seedServer()
 	return a
 }
 

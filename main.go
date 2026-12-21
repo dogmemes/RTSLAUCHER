@@ -170,7 +170,9 @@ func guard(addr string, h http.Handler) http.Handler {
 
 func openWindow(url, root string) {
 	profile := "--user-data-dir=" + filepath.Join(root, "webview")
-	args := []string{"--app=" + url, "--window-size=1180,820", profile, "--no-first-run", "--no-default-browser-check"}
+	args := []string{"--app=" + url, "--window-size=1180,820", profile, "--no-first-run", "--no-default-browser-check",
+		"--disable-features=Translate,TranslateUI,msEdgeTranslate,EdgeTranslate,msEdgeShoppingUI,msEdgeSidebar", "--disable-translate", "--lang=es",
+		"--disable-extensions", "--disable-sync", "--disable-pinch", "--overscroll-history-navigation=0", "--disable-session-crashed-bubble", "--hide-crash-restore-bubble", "--disable-infobars"}
 	var cands []string
 	if runtime.GOOS == "windows" {
 		var edge, chrome []string

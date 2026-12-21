@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -64,5 +66,42 @@ func TestInstallSelf(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(installDir(), installName)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestServerSeedAndRepoFileUpdate(t *testing.T) {
+	a := newApp(t.TempDir())
+	b, err := os.ReadFile(filepath.Join(a.gameDir, "servers.dat"))
+	if err != nil || !bytes.Contains(b, []byte("51.81.150.35:25612")) || !bytes.Contains(b, []byte("RTS")) {
+		t.Fatalf("servers.dat: %v %q", err, b)
+	}
+	if !a.getConfig().ServerSeeded {
+		t.Fatal("debió marcar ServerSeeded")
+	}
+	// no pisa una lista existente
+	os.WriteFile(filepath.Join(a.gameDir, "servers.dat"), []byte("mia"), 0o644)
+	c := a.getConfig()
+	c.ServerSeeded = false
+	a.setConfig(c)
+	a.seedServer()
+	if b, _ := os.ReadFile(filepath.Join(a.gameDir, "servers.dat")); string(b) != "mia" {
+		t.Fatal("pisó la lista del jugador")
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/dogmemes/RTSLAUCHER/releases/latest", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
+	mux.HandleFunc("/repos/dogmemes/RTSLAUCHER/contents/latest/version.txt", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "1.3.0\n") })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	old := ghAPI
+	ghAPI = srv.URL
+	defer func() { ghAPI = old }()
+	cfg := defaultConfig()
+	v, as, err := checkLauncherUpdate(cfg, "1.0.1")
+	if err != nil || v != "1.3.0" || as == nil || !strings.Contains(as.URL, "/contents/latest/RTS%20Launcher.exe") {
+		t.Fatalf("%v %v %v", v, as, err)
+	}
+	if v, _, _ := checkLauncherUpdate(cfg, "1.3.0"); v != "" {
+		t.Fatal("misma versión")
 	}
 }

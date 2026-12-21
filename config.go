@@ -21,6 +21,7 @@ type Config struct {
 	MSClientID   string `json:"msClientId"`
 	Source       string `json:"source"`       // auto | release | folders
 	ForgeVersion string `json:"forgeVersion"` // vacío = la más nueva
+	ServerSeeded bool   `json:"serverSeeded"` // ya se añadió el servidor RTS a la lista
 	LauncherRepo string `json:"launcherRepo"` // repo de GitHub con las releases del launcher
 }
 
